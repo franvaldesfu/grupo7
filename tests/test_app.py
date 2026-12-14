@@ -53,6 +53,20 @@ def test_post_chat_with_invalid_plan_shows_error():
     assert "Plan invalido" in response.get_data(as_text=True)
 
 
+def test_post_help_command_shows_commands_without_using_quota():
+    client = _app_on(1)
+    for _ in range(4):
+        client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"})
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "/ayuda"}).get_data(as_text=True)
+    assert "Comandos: /ayuda, /reiniciar. Humores disponibles: chistoso, sarcastico, dramatico." in body
+    assert "Se acabaron tus mensajes de hoy" not in body
+
+def test_post_reset_command_clears_history(client):
+    client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"})
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "/reiniciar"}).get_data(as_text=True)
+    assert "Conversacion reiniciada" in body
+    assert "Tu asistente de confianza" not in body
+
 def test_post_complaint(client):
     ok = client.post(
         "/reclamo",
