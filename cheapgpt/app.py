@@ -33,6 +33,13 @@ SEVERITY_LABELS = {
 
 CHAT_USER_ID = "web"
 MAX_MESSAGE_LENGTH = 500
+INSULTS = ("tonto", "inutil", "malo")
+INSULT_ERROR = "Somos baratos, pero sensibles. Sin insultos, por favor."
+
+
+def contains_insult(message: str) -> bool:
+    lowered = message.lower()
+    return any(insult in lowered for insult in INSULTS)
 
 
 def create_app(llm: LLMClient | None = None, clock: Callable[[], datetime] = datetime.now) -> Flask:
@@ -79,6 +86,8 @@ def create_app(llm: LLMClient | None = None, clock: Callable[[], datetime] = dat
         if len(message) > MAX_MESSAGE_LENGTH:
             return render_chat(mood, plan, is_student, message=message,
                                error=f"El mensaje es demasiado largo (maximo {MAX_MESSAGE_LENGTH} caracteres)")
+        if contains_insult(message):
+            return render_chat(mood, plan, is_student, error=INSULT_ERROR)
         try:
             remaining = quota.register_message(CHAT_USER_ID, plan, is_student)
         except (QuotaExceededError, ValueError) as exc:

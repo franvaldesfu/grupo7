@@ -86,6 +86,20 @@ def test_post_too_long_message_keeps_text_without_using_quota():
     assert "Te quedan 3 mensaje(s) hoy" in body
 
 
+@pytest.mark.parametrize("message", ["Sos un tonto", "INUTIL", "que bot tan Malo"])
+def test_post_insult_shows_error_without_reaching_bot_or_using_quota(message):
+    llm = FakeLLMClient()
+    app = create_app(llm=llm, clock=lambda: datetime(2030, 1, 1, 12, 0, 0))
+    app.testing = True
+    client = app.test_client()
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": message}).get_data(as_text=True)
+    assert "Somos baratos, pero sensibles. Sin insultos, por favor." in body
+    assert "Tu asistente de confianza" not in body
+    assert llm._call_count == 0
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"}).get_data(as_text=True)
+    assert "Te quedan 3 mensaje(s) hoy" in body
+
+
 def test_post_complaint(client):
     ok = client.post(
         "/reclamo",
