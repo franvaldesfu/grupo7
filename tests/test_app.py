@@ -67,6 +67,25 @@ def test_post_reset_command_clears_history(client):
     assert "Conversacion reiniciada" in body
     assert "Tu asistente de confianza" not in body
 
+@pytest.mark.parametrize("message", ["", "   "])
+def test_post_empty_message_shows_error_without_using_quota(message):
+    client = _app_on(1)
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": message}).get_data(as_text=True)
+    assert "El mensaje no puede estar vacio" in body
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"}).get_data(as_text=True)
+    assert "Te quedan 3 mensaje(s) hoy" in body
+
+
+def test_post_too_long_message_keeps_text_without_using_quota():
+    client = _app_on(1)
+    long_message = "a" * 501
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": long_message}).get_data(as_text=True)
+    assert "El mensaje es demasiado largo" in body
+    assert f">{long_message}</textarea>" in body
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"}).get_data(as_text=True)
+    assert "Te quedan 3 mensaje(s) hoy" in body
+
+
 def test_post_complaint(client):
     ok = client.post(
         "/reclamo",

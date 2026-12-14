@@ -32,6 +32,7 @@ SEVERITY_LABELS = {
 }
 
 CHAT_USER_ID = "web"
+MAX_MESSAGE_LENGTH = 500
 
 
 def create_app(llm: LLMClient | None = None, clock: Callable[[], datetime] = datetime.now) -> Flask:
@@ -46,7 +47,7 @@ def create_app(llm: LLMClient | None = None, clock: Callable[[], datetime] = dat
     excuse_service = ExcuseService()
 
     def render_chat(mood: str, plan: str, is_student: bool, remaining: int | None = None,
-                    error: str | None = None):
+                    error: str | None = None, message: str = ""):
         history = [{"role": msg.role, "content": msg.content} for msg in bot.history]
         return render_template(
             "chat.html",
@@ -58,6 +59,7 @@ def create_app(llm: LLMClient | None = None, clock: Callable[[], datetime] = dat
             history=history,
             remaining=remaining,
             error=error,
+            message=message,
         )
 
     @app.get("/", endpoint="chat")
@@ -72,6 +74,11 @@ def create_app(llm: LLMClient | None = None, clock: Callable[[], datetime] = dat
         message = request.form.get("message", "")
         if bot.run_command(message) is not None:
             return render_chat(mood, plan, is_student)
+        if not message.strip():
+            return render_chat(mood, plan, is_student, error="El mensaje no puede estar vacio")
+        if len(message) > MAX_MESSAGE_LENGTH:
+            return render_chat(mood, plan, is_student, message=message,
+                               error=f"El mensaje es demasiado largo (maximo {MAX_MESSAGE_LENGTH} caracteres)")
         try:
             remaining = quota.register_message(CHAT_USER_ID, plan, is_student)
         except (QuotaExceededError, ValueError) as exc:
