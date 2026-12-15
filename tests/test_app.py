@@ -53,6 +53,53 @@ def test_post_chat_with_invalid_plan_shows_error():
     assert "Plan invalido" in response.get_data(as_text=True)
 
 
+def test_post_help_command_shows_commands_without_using_quota():
+    client = _app_on(1)
+    for _ in range(4):
+        client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"})
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "/ayuda"}).get_data(as_text=True)
+    assert "Comandos: /ayuda, /reiniciar. Humores disponibles: chistoso, sarcastico, dramatico." in body
+    assert "Se acabaron tus mensajes de hoy" not in body
+
+def test_post_reset_command_clears_history(client):
+    client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"})
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "/reiniciar"}).get_data(as_text=True)
+    assert "Conversacion reiniciada" in body
+    assert "Tu asistente de confianza" not in body
+
+@pytest.mark.parametrize("message", ["", "   "])
+def test_post_empty_message_shows_error_without_using_quota(message):
+    client = _app_on(1)
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": message}).get_data(as_text=True)
+    assert "El mensaje no puede estar vacio" in body
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"}).get_data(as_text=True)
+    assert "Te quedan 3 mensaje(s) hoy" in body
+
+
+def test_post_too_long_message_keeps_text_without_using_quota():
+    client = _app_on(1)
+    long_message = "a" * 501
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": long_message}).get_data(as_text=True)
+    assert "El mensaje es demasiado largo" in body
+    assert f">{long_message}</textarea>" in body
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"}).get_data(as_text=True)
+    assert "Te quedan 3 mensaje(s) hoy" in body
+
+
+@pytest.mark.parametrize("message", ["Sos un tonto", "INUTIL", "que bot tan Malo"])
+def test_post_insult_shows_error_without_reaching_bot_or_using_quota(message):
+    llm = FakeLLMClient()
+    app = create_app(llm=llm, clock=lambda: datetime(2030, 1, 1, 12, 0, 0))
+    app.testing = True
+    client = app.test_client()
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": message}).get_data(as_text=True)
+    assert "Somos baratos, pero sensibles. Sin insultos, por favor." in body
+    assert "Tu asistente de confianza" not in body
+    assert llm._call_count == 0
+    body = client.post("/", data={"mood": "chistoso", "plan": "gratis", "message": "hola"}).get_data(as_text=True)
+    assert "Te quedan 3 mensaje(s) hoy" in body
+
+
 def test_post_complaint(client):
     ok = client.post(
         "/reclamo",

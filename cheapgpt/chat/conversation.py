@@ -16,11 +16,14 @@ class Conversation:
     def __init__(self) -> None:
         self._messages: list[Message] = []
 
-    def add_user_message(self, content: str) -> None:
+    def add_user_message(self, content: str) -> None:        
         self._append(Message(role="user", content=content))
 
     def add_bot_message(self, content: str) -> None:
         self._append(Message(role="assistant", content=content))
+    
+    def clear(self) -> None:
+        self._messages = []
 
     def _append(self, message: Message) -> None:
         self._messages.append(message)
